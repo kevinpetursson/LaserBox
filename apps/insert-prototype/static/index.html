@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Box Inserts — prototype</title>
-  <link rel="stylesheet" href="/static/style.css?v=openings10" />
+  <link rel="stylesheet" href="/static/style.css?v=material1" />
 </head>
 <body>
   <header>
@@ -299,6 +299,16 @@
       <div class="actions">
         <button type="button" data-kerf-test="svg">Kerf test SVG</button>
         <button type="button" data-kerf-test="dxf">Kerf test DXF</button>
+      </div>
+
+      <h2 class="with-info">Material test
+        <span class="info">
+          <button type="button" class="info-btn" aria-expanded="false" aria-controls="tip-material" aria-label="About the material test">i</button>
+          <span id="tip-material" class="tip" role="tooltip" hidden>Opens a page that builds a LightBurn file. Power runs across and speed runs down. Each cell is a tall rectangle split into the DPI bands, so you compare them in one grid. A picture can be cut into those same bands. Round is a grayscale ring from 0% to 100% in steps of 5, at one speed and one DPI. Open the file in LightBurn, change any layer, and save it for the next material or another laser.</span>
+        </span>
+      </h2>
+      <div class="actions">
+        <a class="text-button" href="/material-test">Material test</a>
       </div>
       <p id="status" class="status" role="status"></p>
     </section>

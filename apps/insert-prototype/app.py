@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from insert_gen.kerf_test import export_kerf_dxf, export_kerf_svg
+from insert_gen.material_test import MaterialTestSpec, export_material_lbrn2, material_plan
 from insert_gen.laser import OpeningReport, build_panels, export_dxf, export_svg, panel_label
 from insert_gen.mesh import build_print_parts, export_stl
 from insert_gen.model import InsertParams, demo_params
@@ -29,6 +30,11 @@ app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
 @app.get("/", response_class=HTMLResponse)
 def index() -> HTMLResponse:
     return HTMLResponse((STATIC / "index.html").read_text(encoding="utf-8"))
+
+
+@app.get("/material-test", response_class=HTMLResponse)
+def material_test_page() -> HTMLResponse:
+    return HTMLResponse((STATIC / "material-test.html").read_text(encoding="utf-8"))
 
 
 @app.get("/api/defaults")
@@ -154,6 +160,29 @@ def kerf_test(fmt: KerfFmt, params: InsertParams) -> Response:
     return Response(
         content=data,
         media_type=media,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/material-test/preview")
+def material_test_preview(spec: MaterialTestSpec) -> dict:
+    """Sheet layout for the material-test page. The picture is not echoed back."""
+    try:
+        return material_plan(spec)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/material-test")
+def material_test_file(spec: MaterialTestSpec) -> Response:
+    """A LightBurn project of power, speed, and DPI patches."""
+    try:
+        data, filename = export_material_lbrn2(spec)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return Response(
+        content=data,
+        media_type="application/octet-stream",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 

@@ -805,3 +805,118 @@ footer a:hover,
 footer a:focus-visible {
   color: var(--ink);
 }
+
+a.text-button {
+  display: inline-block;
+  text-decoration: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #1a1510;
+  font-weight: 600;
+  font-size: 1rem;
+  padding: 0.55rem 0.9rem;
+}
+
+a.text-button:hover,
+a.text-button:focus-visible {
+  filter: brightness(1.08);
+}
+
+.back-link-row {
+  margin: 0 0 0.35rem;
+}
+
+.back-link {
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 0.85rem;
+}
+
+.back-link:hover,
+.back-link:focus-visible {
+  color: var(--ink);
+}
+
+.grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dpi-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.15rem 0 0.65rem;
+}
+
+.dpi-picks button {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.28rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.dpi-picks button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #1a1510;
+  border-color: var(--accent);
+}
+
+.dpi-add {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.35rem;
+}
+
+.dpi-add input {
+  max-width: 8rem;
+}
+
+.dpi-add button.secondary {
+  margin-top: 0;
+}
+
+.image-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.2rem 0 0.7rem;
+}
+
+.image-row img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  background: #101613;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.image-row button.secondary {
+  margin-top: 0;
+}
+
+.sheet-meta {
+  margin: 0.15rem 0 0.35rem;
+  color: var(--ink);
+  font-size: 0.88rem;
+}
+
+.sheet-detail {
+  margin-top: 0;
+}
+
+.material-square {
+  margin: 0.7rem 0 0.15rem;
+}
+
+#sheet {
+  display: block;
+  width: 100%;
+  background: #101613;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
