@@ -10,7 +10,10 @@
   <header>
     <p class="back-link-row"><a class="back-link" href="/">Box Inserts</a></p>
     <h1>Material test</h1>
-    <p class="lede">A LightBurn file for a scrap of the material you are about to cut or engrave. Power runs across and the fastest speed is the top row. Each engrave cell is a tall rectangle split into the DPI bands, so the intervals sit in one grid. Round is a grayscale ring from 0% to 100% in steps of 5, at one speed and one DPI. The starting ranges suit a 20W diode such as the Genmitsu L8. The file opens on this laser and on a later one.</p>
+    <p class="lede">A LightBurn file with a material test array.  Each engrave cell is a tall 
+      rectangle split into the DPI bands, so the intervals sit in one grid. Round is a 
+      grayscale ring from 0% to 100% in steps of 5, at one speed and one DPI. The starting 
+      ranges suit a 20W diode such as the Genmitsu L8.</p>
   </header>
 
   <main>
@@ -23,7 +26,6 @@
         <span class="field-name">Material</span>
         <input id="material" type="text" maxlength="80" spellcheck="false" autocomplete="off" placeholder="3 mm birch" />
       </label>
-      <p class="hint">The material is written on the sheet, so a burned scrap still tells you what it was.</p>
 
       <div class="dim-mode">
         <span class="dim-mode-label" id="mode-label">Test</span>
@@ -54,7 +56,6 @@
           <input id="image-split" type="checkbox" checked />
           <span>Cut the picture into one strip per DPI</span>
         </label>
-        <p class="hint">The top strip is engraved on the coarse band and the bottom strip on the finest, so the picture reads down the rectangle. Turn this off to put the whole picture in every band. Grayscale shows tone. A dither is closer to a finished photo. You can change the image mode of any layer after you open the file.</p>
       </div>
 
       <div id="power-fields">
@@ -73,7 +74,6 @@
           <input id="power-count" type="number" min="1" max="10" step="1" value="4" />
         </label>
       </div>
-      <p class="hint">Low power is the left column. High power is the right column.</p>
       </div>
 
       <h2>Speed</h2>
@@ -98,24 +98,16 @@
           <input id="speed-count" type="number" min="1" max="10" step="1" value="4" />
         </label>
       </div>
-      <p id="speed-hint" class="hint">The fastest row is the top row. LightBurn stores speed in millimetres per second and shows it in your device units, so a layer saved from 3000 mm/min reads as 3000 mm/min when the device is set to mm/min, and as 50 mm/s when it is set to mm/s.</p>
+      <p id="speed-hint" class="hint"></p>
       <div id="tone-fields" hidden>
-        <div class="grid">
-          <label>
-            <span class="field-name">Speed</span>
-            <input id="tone-speed" type="number" min="0.1" step="1" value="4000" />
-          </label>
-          <label>
-            <span class="field-name">Round (mm)</span>
-            <input id="tone-size" type="number" min="30" max="180" step="1" value="80" />
-          </label>
-        </div>
-        <p class="hint">One speed and one line interval. The top wedge, just clockwise of 12 o'clock, is 100% then 0%. The other wedges run from 5% to 95% in steps of 5, clockwise. Power, speed, and DPI are written in the hole. A clean result is no mark on 0% and full dark on 100%, with even steps between. If the dark wedges fill in too soon, raise the speed and run it again. If 100% is still pale, slow down. The speed uses the unit above. 4000 mm/min is about 67 mm/s. Stay with the machine.</p>
+        <label>
+          <span class="field-name">Speed</span>
+          <input id="tone-speed" type="number" min="0.1" step="1" value="4000" />
+        </label>
       </div>
 
       <div id="dpi-fields">
         <h2>DPI</h2>
-        <p id="dpi-hint" class="hint">The bands in each rectangle run from coarse at the top to fine at the bottom. The line interval in millimetres is 25.4 divided by the DPI, which is the LightBurn interval.</p>
         <div class="dpi-picks" id="dpi-picks"></div>
         <div class="dpi-add">
           <input id="dpi-custom" type="number" min="50" max="1200" step="1" placeholder="DPI" aria-label="DPI to add" />
@@ -160,7 +152,6 @@
           <input id="label-speed" type="number" min="0.1" step="1" value="2000" />
         </label>
       </div>
-      <p id="layer-hint" class="hint">Each band is one third as tall as it is wide. Three DPI values stack in one rectangle. Each speed and DPI is its own layer. Max power on those layers is 100% and min power is 0%, so the Power Scale on a band is the percent printed above it. The words and the border are a line on the Labels layer. For a first cut test on a 20W diode, try something like 100 to 400 mm/min at 60 to 100% power. Stay with the machine while it runs.</p>
 
       <div class="actions">
         <button type="button" id="download">Download LightBurn file</button>
@@ -183,6 +174,6 @@
     <p><a href="/">Box Inserts</a> · <a href="https://github.com/kevinpetursson/LaserBox">Source code</a> · <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0</a></p>
   </footer>
 
-  <script src="/static/material-test.js?v=material8"></script>
+  <script src="/static/material-test.js?v=material13"></script>
 </body>
 </html>

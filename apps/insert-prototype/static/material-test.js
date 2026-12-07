@@ -60,7 +60,6 @@ function payload(withImage) {
     label_speed: readNumber("label-speed", "label speed"),
     image_mode: el("image-mode").value,
     image_split: el("image-split").checked,
-    tone_size: readNumber("tone-size", "the round"),
   };
   if (mode === "tone") {
     const speed = readNumber("tone-speed", "the speed");
@@ -89,13 +88,7 @@ function syncMode() {
   el("tone-fields").hidden = !tone;
   el("dpi-fields").hidden = mode === "cut";
   el("patch-fields").hidden = tone;
-  el("dpi-hint").textContent = tone
-    ? "The round uses one interval. DPI is 25.4 divided by the line interval in millimetres."
-    : "The bands in each rectangle run from coarse at the top to fine at the bottom. The line interval in millimetres is 25.4 divided by the DPI, which is the LightBurn interval.";
   el("dpi-add").textContent = tone ? "Use DPI" : "Add DPI";
-  el("layer-hint").textContent = tone
-    ? "The round is one grayscale image. Min power is 0% and max power is 100%, so a black area runs at 100% and a white area does not fire. The number beside a wedge is that percent. Power, speed, and DPI are in the center of the ring. The material name and the border are a line on the Labels layer. Stay with the machine while it runs."
-    : "Each band is one third as tall as it is wide. Three DPI values stack in one rectangle. Each speed and DPI is its own layer. Max power on those layers is 100% and min power is 0%, so the Power Scale on a band is the percent printed above it. The words and the border are a line on the Labels layer. For a first cut test on a 20W diode, try something like 100 to 400 mm/min at 60 to 100% power. Stay with the machine while it runs.";
 }
 
 function syncUnit() {
@@ -195,7 +188,6 @@ function saveLocal() {
     data.fill_dpis = dpis.slice();
     data.tone_dpi = toneDpi;
     data.tone_speed = el("tone-speed").value;
-    data.tone_size = el("tone-size").value;
     data.fill_speed_min = el("speed-min").value;
     data.fill_speed_max = el("speed-max").value;
     data.fill_speed_count = el("speed-count").value;
@@ -240,7 +232,6 @@ function loadLocal() {
   if (!dpis.length) dpis = [254, 318, 423];
   if (Number.isFinite(Number(data.tone_dpi))) toneDpi = Number(data.tone_dpi);
   if (data.tone_speed !== undefined && data.tone_speed !== null) el("tone-speed").value = data.tone_speed;
-  if (data.tone_size !== undefined && data.tone_size !== null) el("tone-size").value = data.tone_size;
   if (data.fill_speed_min !== undefined && data.fill_speed_min !== null) el("speed-min").value = data.fill_speed_min;
   if (data.fill_speed_max !== undefined && data.fill_speed_max !== null) el("speed-max").value = data.fill_speed_max;
   if (data.fill_speed_count !== undefined && data.fill_speed_count !== null) el("speed-count").value = data.fill_speed_count;

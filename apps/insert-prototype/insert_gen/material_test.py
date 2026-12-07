@@ -42,9 +42,9 @@ SUB_H = 3.0
 TITLE_GAP = 1.2
 AFTER_TITLE = 3.0
 POWER_H = 4.0
-SPEED_COL = 18.0
-DPI_COL = 14.0
 BORDER = 1.2
+SUB_LINE = 2.4
+SUB_LINE_GAP = 0.4
 
 
 class MaterialTestSpec(BaseModel):
@@ -161,11 +161,31 @@ def _mm_per_sec(speed: float, unit: SpeedUnit) -> float:
     return speed
 
 
-def _fit_text(text: str, height: float, width: float) -> float:
-    estimate = max(1, len(text)) * height * 0.58
-    if estimate <= width:
+def _label_width(text: str, height: float) -> float:
+    return max(1, len(text)) * height * 0.58
+
+
+def _fit_text(text: str, height: float, width: float, floor: float = 2.0) -> float:
+    if _label_width(text, height) <= width:
         return height
-    return max(2.0, width / (max(1, len(text)) * 0.58))
+    return max(floor, width / (max(1, len(text)) * 0.58))
+
+
+def _wrap_phrases(text: str, height: float, width: float) -> list[str]:
+    """Break a description on the dot separators so a narrow sheet can use two lines."""
+    parts = [part.strip() for part in text.split(" · ") if part.strip()]
+    lines: list[str] = []
+    current = ""
+    for part in parts:
+        trial = part if not current else f"{current} · {part}"
+        if _label_width(trial, height) <= width or not current:
+            current = trial
+        else:
+            lines.append(current)
+            current = part
+    if current:
+        lines.append(current)
+    return lines or [text]
 
 
 @dataclass
@@ -231,16 +251,30 @@ def build_sheet(spec: MaterialTestSpec) -> Sheet:
     n_bands = len(bands)
     band_h = spec.cell_h
     cell_h = band_h * n_bands
-    dpi_col = DPI_COL if banded else 0.0
-
     n_p = len(powers)
     n_s = len(speed_rows)
-    grid_w = SPEED_COL + dpi_col + n_p * spec.cell_w + (n_p - 1) * spec.gap
+    unit = spec.speed_unit
+    speed_text_h = min(3.2, cell_h * 0.72)
+    speed_col = max(
+        _label_width(unit, 2.2),
+        max(_label_width(pretty(speed), speed_text_h) for speed in speed_rows),
+    ) + 1.2
+    if banded:
+        dpi_h = min(2.4, band_h * 0.8)
+        if band_h >= 2.2:
+            dpi_samples = [pretty(dpi) for dpi in dpis]
+        else:
+            dpi_samples = [" ".join(pretty(dpi) for dpi in dpis)]
+        if not dpi_samples:
+            dpi_samples = ["DPI"]
+        dpi_col = max(
+            _label_width("DPI", 2.4),
+            max(_label_width(text, dpi_h) for text in dpi_samples),
+        ) + 1.2
+    else:
+        dpi_col = 0.0
+    grid_w = speed_col + dpi_col + n_p * spec.cell_w + (n_p - 1) * spec.gap
     grid_h = n_s * cell_h + (n_s - 1) * spec.gap
-    title_block = TITLE_H + TITLE_GAP + SUB_H
-    width = PAD + grid_w + PAD
-    height = PAD + title_block + AFTER_TITLE + POWER_H + grid_h + PAD
-
     title = spec.material or "Material test"
     if spec.mode == "image":
         mode_word = "Split picture" if spec.image_split else "Picture"
@@ -249,14 +283,23 @@ def build_sheet(spec: MaterialTestSpec) -> Sheet:
     else:
         mode_word = "Fill"
     pass_word = "1 pass" if spec.passes == 1 else f"{spec.passes} passes"
-    if banded:
-        subtitle = f"{mode_word} · {pass_word} · fast on top · coarse band on top · low power on the left"
+    style_name = {
+        "stucki": "Stucki dither",
+        "jarvis": "Jarvis dither",
+        "grayscale": "Grayscale",
+        "threshold": "Threshold",
+    }[spec.image_mode]
+    if spec.mode == "image":
+        subtitle = f"{style_name} · {pass_word}"
+    elif banded:
+        subtitle = f"{mode_word} · {pass_word}"
     else:
         subtitle = f"{mode_word} · {pass_word} · fast on top · low power on the left"
+    sub_lines = _wrap_phrases(subtitle, SUB_LINE, grid_w)
+    title_block = TITLE_H + TITLE_GAP + len(sub_lines) * SUB_LINE + (len(sub_lines) - 1) * SUB_LINE_GAP
+    width = PAD + grid_w + PAD
+    height = PAD + title_block + AFTER_TITLE + POWER_H + grid_h + PAD
     title_size = _fit_text(title, TITLE_H, grid_w)
-    sub_size = _fit_text(subtitle, SUB_H, grid_w)
-
-    unit = spec.speed_unit
     layers: List[TestLayer] = [
         TestLayer(
             index=0,
@@ -314,15 +357,18 @@ def build_sheet(spec: MaterialTestSpec) -> Sheet:
     y = height - PAD
     labels.append(SheetLabel(title, content_mid, y - TITLE_H / 2.0, title_size))
     y -= TITLE_H + TITLE_GAP
-    labels.append(SheetLabel(subtitle, content_mid, y - SUB_H / 2.0, sub_size))
-    y -= SUB_H + AFTER_TITLE
+    for line in sub_lines:
+        labels.append(SheetLabel(line, content_mid, y - SUB_LINE / 2.0, _fit_text(line, SUB_LINE, grid_w, floor=1.4)))
+        y -= SUB_LINE + SUB_LINE_GAP
+    y += SUB_LINE_GAP
+    y -= AFTER_TITLE
 
-    labels.append(SheetLabel(unit, PAD + SPEED_COL / 2.0, y - POWER_H / 2.0, _fit_text(unit, 3.0, SPEED_COL - 1)))
+    labels.append(SheetLabel(unit, PAD + speed_col / 2.0, y - POWER_H / 2.0, _fit_text(unit, 2.2, speed_col - 0.6)))
     if banded:
-        labels.append(SheetLabel("DPI", PAD + SPEED_COL + dpi_col / 2.0, y - POWER_H / 2.0, _fit_text("DPI", 3.0, dpi_col - 1)))
+        labels.append(SheetLabel("DPI", PAD + speed_col + dpi_col / 2.0, y - POWER_H / 2.0, _fit_text("DPI", 2.4, dpi_col - 0.6)))
     for column, power in enumerate(powers):
         text = f"{pretty(power)}%"
-        left = PAD + SPEED_COL + dpi_col + column * (spec.cell_w + spec.gap)
+        left = PAD + speed_col + dpi_col + column * (spec.cell_w + spec.gap)
         labels.append(
             SheetLabel(
                 text,
@@ -339,9 +385,9 @@ def build_sheet(spec: MaterialTestSpec) -> Sheet:
         labels.append(
             SheetLabel(
                 pretty(speed),
-                PAD + SPEED_COL / 2.0,
+                PAD + speed_col / 2.0,
                 (row_top + row_bottom) / 2.0,
-                _fit_text(pretty(speed), min(3.2, cell_h * 0.72), SPEED_COL - 1),
+                _fit_text(pretty(speed), speed_text_h, speed_col - 0.6),
             )
         )
         mm_s = _mm_per_sec(speed, unit)
@@ -353,9 +399,9 @@ def build_sheet(spec: MaterialTestSpec) -> Sheet:
                 labels.append(
                     SheetLabel(
                         dpi_text,
-                        PAD + SPEED_COL + dpi_col / 2.0,
+                        PAD + speed_col + dpi_col / 2.0,
                         (band_top + band_bottom) / 2.0,
-                        _fit_text(dpi_text, min(2.4, band_h * 0.8), dpi_col - 1),
+                        _fit_text(dpi_text, min(2.4, band_h * 0.8), dpi_col - 0.6),
                     )
                 )
             elif dpi is not None and band_index == 0:
@@ -363,14 +409,14 @@ def build_sheet(spec: MaterialTestSpec) -> Sheet:
                 labels.append(
                     SheetLabel(
                         dpi_text,
-                        PAD + SPEED_COL + dpi_col / 2.0,
+                        PAD + speed_col + dpi_col / 2.0,
                         (row_top + row_bottom) / 2.0,
-                        _fit_text(dpi_text, min(2.2, cell_h * 0.7), dpi_col - 1),
+                        _fit_text(dpi_text, min(2.2, cell_h * 0.7), dpi_col - 0.6),
                     )
                 )
             cut_index = layer_for[(speed, dpi)]
             for column, power in enumerate(powers):
-                left = PAD + SPEED_COL + dpi_col + column * (spec.cell_w + spec.gap)
+                left = PAD + speed_col + dpi_col + column * (spec.cell_w + spec.gap)
                 patches.append(
                     Patch(
                         left=left,
@@ -450,11 +496,13 @@ _GLYPHS = {
     "D": (0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110),
     "I": (0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110),
     "P": (0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000),
+    "a": (0b00000, 0b00000, 0b01110, 0b00001, 0b01111, 0b10001, 0b01111),
     "e": (0b00000, 0b00000, 0b01110, 0b10001, 0b11111, 0b10000, 0b01110),
     "i": (0b00100, 0b00000, 0b01100, 0b00100, 0b00100, 0b00100, 0b01110),
     "m": (0b00000, 0b00000, 0b11010, 0b10101, 0b10101, 0b10101, 0b10101),
     "n": (0b00000, 0b00000, 0b10110, 0b11001, 0b10001, 0b10001, 0b10001),
     "o": (0b00000, 0b00000, 0b01110, 0b10001, 0b10001, 0b10001, 0b01110),
+    "p": (0b00000, 0b00000, 0b11110, 0b10001, 0b10001, 0b11110, 0b10000),
     "r": (0b00000, 0b00000, 0b10110, 0b11001, 0b10000, 0b10000, 0b10000),
     "s": (0b00000, 0b00000, 0b01111, 0b10000, 0b01110, 0b00001, 0b11110),
     "w": (0b00000, 0b00000, 0b10001, 0b10001, 0b10101, 0b10101, 0b01010),
@@ -489,20 +537,97 @@ def _blit(pixels: bytearray, width: int, height: int, text: str, cx: float, cy: 
 
 
 def _png_gray(width: int, height: int, pixels: bytes) -> bytes:
+    return _png_pack(width, height, 0, b"", _rows_from_gray(width, pixels))
+
+
+def _rows_from_gray(width: int, pixels: bytes) -> list[bytes]:
+    return [bytes(pixels[y * width:(y + 1) * width]) for y in range(len(pixels) // width)]
+
+
+def _png_pack(width: int, height: int, color: int, extra: bytes, rows: list[bytes]) -> bytes:
     def chunk(tag: bytes, data: bytes) -> bytes:
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
 
     raw = bytearray()
-    for y in range(height):
+    for row in rows:
         raw.append(0)
-        raw.extend(pixels[y * width:(y + 1) * width])
-    ihdr = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", ihdr)
-        + chunk(b"IDAT", zlib.compress(bytes(raw), 9))
-        + chunk(b"IEND", b"")
-    )
+        raw.extend(row)
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, color, 0, 0, 0)
+    body = chunk(b"IHDR", ihdr)
+    if extra:
+        body += extra
+    body += chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
+    return b"\x89PNG\r\n\x1a\n" + body
+
+
+def _png_unfilter(raw: bytes, width: int, height: int, stride: int) -> list[bytearray]:
+    rows: list[bytearray] = []
+    previous = bytearray(stride)
+    cursor = 0
+    for _y in range(height):
+        if cursor + 1 + stride > len(raw):
+            raise ValueError("That picture could not be read.")
+        kind = raw[cursor]
+        row = bytearray(raw[cursor + 1 : cursor + 1 + stride])
+        cursor += 1 + stride
+        if kind == 1:
+            for x in range(stride):
+                row[x] = (row[x] + (row[x - 1] if x else 0)) & 255
+        elif kind == 2:
+            for x in range(stride):
+                row[x] = (row[x] + previous[x]) & 255
+        elif kind == 3:
+            for x in range(stride):
+                left = row[x - 1] if x else 0
+                row[x] = (row[x] + ((left + previous[x]) // 2)) & 255
+        elif kind == 4:
+            for x in range(stride):
+                left = row[x - 1] if x else 0
+                up_left = previous[x - 1] if x else 0
+                row[x] = (row[x] + _paeth(left, previous[x], up_left)) & 255
+        elif kind != 0:
+            raise ValueError("That picture could not be read.")
+        previous = bytearray(row)
+        rows.append(row)
+    if width < 1:
+        raise ValueError("That picture could not be read.")
+    return rows
+
+
+def _flip_png_b64(text: str) -> str:
+    """Store the picture bottom-up, which is how LightBurn reads an embedded image.
+
+    A normal PNG has its first row at the top. LightBurn treats the first row as
+    the bottom, so an unflipped picture opens with the top slice at the bottom.
+    """
+    raw = base64.b64decode(text)
+    pos = 8
+    width = height = bit = color = interlace = 0
+    extra = bytearray()
+    compressed = b""
+    while pos + 8 <= len(raw):
+        length = struct.unpack(">I", raw[pos : pos + 4])[0]
+        tag = raw[pos + 4 : pos + 8]
+        chunk = raw[pos + 8 : pos + 8 + length]
+        if tag == b"IHDR":
+            width, height, bit, color = struct.unpack(">IIBB", chunk[:10])
+            interlace = chunk[12]
+        elif tag == b"IDAT":
+            compressed += chunk
+        elif tag not in (b"IEND", b"IDAT"):
+            extra += raw[pos : pos + 12 + length]
+        pos += 12 + length
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color)
+    if bit != 8 or interlace != 0 or channels is None or width < 1 or height < 1:
+        return text
+    try:
+        rows = _png_unfilter(zlib.decompress(compressed), width, height, width * channels)
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("That picture could not be read.") from exc
+    flipped = _png_pack(width, height, color, bytes(extra), [bytes(row) for row in reversed(rows)])
+    return base64.b64encode(flipped).decode("ascii")
 
 
 def _paeth(left: int, up: int, up_left: int) -> int:
@@ -657,25 +782,21 @@ def build_tone_sheet(spec: MaterialTestSpec) -> Sheet:
     dpi = chosen_dpis(spec.dpis)[0]
     speed = min(spec.speed_min, spec.speed_max)
     unit = spec.speed_unit
+    pass_word = "1 pass" if spec.passes == 1 else f"{spec.passes} passes"
     center_lines = [
         "Power 0-100%",
         f"{pretty(speed)} {unit}",
         f"{pretty(dpi)} DPI",
+        pass_word,
     ]
     png, image_mm = tone_png(spec.tone_size, center_lines)
     title = spec.material or "Material test"
-    pass_word = "1 pass" if spec.passes == 1 else f"{spec.passes} passes"
-    subtitle = f"Round · {pretty(spec.tone_size)} mm · {pass_word}"
     title_size = _fit_text(title, TITLE_H, image_mm)
-    sub_size = _fit_text(subtitle, SUB_H, image_mm)
     width = PAD + image_mm + PAD
-    title_block = TITLE_H + TITLE_GAP + SUB_H
-    height = PAD + title_block + AFTER_TITLE + image_mm + PAD
+    height = PAD + TITLE_H + AFTER_TITLE + image_mm + PAD
     y = height - PAD
     labels = [SheetLabel(title, width / 2.0, y - TITLE_H / 2.0, title_size)]
-    y -= TITLE_H + TITLE_GAP
-    labels.append(SheetLabel(subtitle, width / 2.0, y - SUB_H / 2.0, sub_size))
-    y -= SUB_H + AFTER_TITLE
+    y -= TITLE_H + AFTER_TITLE
     image_bottom = y - image_mm
     mm_s = _mm_per_sec(speed, unit)
     interval = interval_mm(dpi)
@@ -884,6 +1005,7 @@ def render_lbrn2(spec: MaterialTestSpec, sheet: Sheet) -> str:
         pictures = _picture_strips(spec, band_count)
     else:
         pictures = []
+    pictures = [_flip_png_b64(picture) for picture in pictures]
     parts = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<LightBurnProject AppVersion="1.7.00" FormatVersion="1" MaterialHeight="0" MirrorX="False" MirrorY="False">',
