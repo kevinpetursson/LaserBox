@@ -594,16 +594,58 @@ def _png_unfilter(raw: bytes, width: int, height: int, stride: int) -> list[byte
     return rows
 
 
-def _flip_png_b64(text: str) -> str:
-    """Store the picture bottom-up, which is how LightBurn reads an embedded image.
+def _luma(red: int, green: int, blue: int) -> int:
+    return (77 * red + 150 * green + 29 * blue + 128) >> 8
 
-    A normal PNG has its first row at the top. LightBurn treats the first row as
-    the bottom, so an unflipped picture opens with the top slice at the bottom.
+
+def _over_white(gray: int, alpha: int) -> int:
+    """A clear pixel does not fire, so it becomes white."""
+    return (gray * alpha + 255 * (255 - alpha) + 127) // 255
+
+
+def _to_gray_rows(rows: list[bytearray], width: int, color: int, palette: bytes, trns: bytes) -> list[bytes]:
+    gray_rows: list[bytes] = []
+    for row in rows:
+        out = bytearray(width)
+        if color == 0:
+            out[:] = row[:width]
+        elif color == 2:
+            for x in range(width):
+                i = x * 3
+                out[x] = _luma(row[i], row[i + 1], row[i + 2])
+        elif color == 4:
+            for x in range(width):
+                i = x * 2
+                out[x] = _over_white(row[i], row[i + 1])
+        elif color == 6:
+            for x in range(width):
+                i = x * 4
+                out[x] = _over_white(_luma(row[i], row[i + 1], row[i + 2]), row[i + 3])
+        else:
+            for x in range(width):
+                index = row[x]
+                if index * 3 + 2 >= len(palette):
+                    out[x] = 255
+                    continue
+                red, green, blue = palette[index * 3 : index * 3 + 3]
+                alpha = trns[index] if index < len(trns) else 255
+                out[x] = _over_white(_luma(red, green, blue), alpha)
+        gray_rows.append(bytes(out))
+    return gray_rows
+
+
+def _flip_png_b64(text: str) -> str:
+    """Store a grayscale picture bottom-up, which is how LightBurn reads an embedded image.
+
+    The page sends a normal color PNG, with the first row at the top. LightBurn
+    treats a color picture as color, and it reads the first row as the bottom.
+    A gray pixel is the tone: 0 is full power and 255 does not fire.
     """
     raw = base64.b64decode(text)
     pos = 8
     width = height = bit = color = interlace = 0
-    extra = bytearray()
+    palette = b""
+    trns = b""
     compressed = b""
     while pos + 8 <= len(raw):
         length = struct.unpack(">I", raw[pos : pos + 4])[0]
@@ -612,21 +654,24 @@ def _flip_png_b64(text: str) -> str:
         if tag == b"IHDR":
             width, height, bit, color = struct.unpack(">IIBB", chunk[:10])
             interlace = chunk[12]
+        elif tag == b"PLTE":
+            palette = chunk
+        elif tag == b"tRNS":
+            trns = chunk
         elif tag == b"IDAT":
             compressed += chunk
-        elif tag not in (b"IEND", b"IDAT"):
-            extra += raw[pos : pos + 12 + length]
         pos += 12 + length
     channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color)
-    if bit != 8 or interlace != 0 or channels is None or width < 1 or height < 1:
-        return text
+    if bit != 8 or interlace != 0 or channels is None or width < 1 or height < 1 or not compressed:
+        raise ValueError("That picture could not be read. Use a PNG, JPEG, or WebP.")
     try:
         rows = _png_unfilter(zlib.decompress(compressed), width, height, width * channels)
+        gray = _to_gray_rows(rows, width, color, palette, trns)
     except ValueError:
         raise
     except Exception as exc:
         raise ValueError("That picture could not be read.") from exc
-    flipped = _png_pack(width, height, color, bytes(extra), [bytes(row) for row in reversed(rows)])
+    flipped = _png_pack(width, height, 0, b"", list(reversed(gray)))
     return base64.b64encode(flipped).decode("ascii")
 
 
