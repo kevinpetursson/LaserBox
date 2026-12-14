@@ -975,7 +975,7 @@ def _png_base64(raw_text: str, missing: str) -> str:
         raise ValueError("That picture could not be read. Use a PNG, JPEG, or WebP.") from exc
     if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("That picture could not be read. Use a PNG, JPEG, or WebP.")
-    if len(raw) > 700_000:
+    if len(raw) > 12_000_000:
         raise ValueError("That picture is too large. Choose a smaller one.")
     return raw_text
 
@@ -1041,6 +1041,26 @@ def _xform(cx: float, cy: float) -> str:
     return f"<XForm>1 0 0 1 {_num(cx)} {_num(cy)}</XForm>"
 
 
+def _png_pixels(picture: str) -> tuple[int, int]:
+    raw = base64.b64decode(picture)
+    return struct.unpack(">II", raw[16:24])
+
+
+def _bitmap_xform(px_w: int, px_h: int, display_w: float, display_h: float, cx: float, cy: float) -> tuple[str, str, str]:
+    """LightBurn keeps a picture at 96 dots per inch and scales it with the transform.
+
+    The shape width is the pixel width at that resolution. Scaling it down to the
+    patch afterwards keeps every pixel, instead of resampling the picture to the
+    few dots that fit in the patch at 96 per inch.
+    """
+    native_w = px_w * 25.4 / 96.0
+    native_h = px_h * 25.4 / 96.0
+    sx = display_w / native_w if native_w else 1.0
+    sy = display_h / native_h if native_h else 1.0
+    xform = f"<XForm>{_num(sx)} 0 0 {_num(sy)} {_num(cx)} {_num(cy)}</XForm>"
+    return _num(native_w), _num(native_h), xform
+
+
 def render_lbrn2(spec: MaterialTestSpec, sheet: Sheet) -> str:
     """A LightBurn project. A split picture uses a different strip on each DPI band."""
     band_count = max((patch.strip for patch in sheet.patches), default=-1) + 1
@@ -1051,6 +1071,7 @@ def render_lbrn2(spec: MaterialTestSpec, sheet: Sheet) -> str:
     else:
         pictures = []
     pictures = [_flip_png_b64(picture) for picture in pictures]
+    picture_px = [_png_pixels(picture) for picture in pictures]
     parts = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<LightBurnProject AppVersion="1.7.00" FormatVersion="1" MaterialHeight="0" MirrorX="False" MirrorY="False">',
@@ -1073,12 +1094,14 @@ def render_lbrn2(spec: MaterialTestSpec, sheet: Sheet) -> str:
         cy = patch.bottom + patch.h / 2.0
         scale = _num(patch.power)
         if pictures:
+            px_w, px_h = picture_px[patch.strip]
+            native_w, native_h, xform = _bitmap_xform(px_w, px_h, patch.w, patch.h, cx, cy)
             parts.append(
                 f'<Shape Type="Bitmap" CutIndex="{patch.cut_index}" '
-                f'W="{_num(patch.w)}" H="{_num(patch.h)}" PowerScale="{scale}" '
+                f'W="{native_w}" H="{native_h}" PowerScale="{scale}" '
                 'Gamma="1" Contrast="0" Brightness="0" EnhanceAmount="0" '
                 'EnhanceRadius="0" EnhanceDenoise="0" File="" SourceHash="0" '
-                f'Data="{pictures[patch.strip]}">{_xform(cx, cy)}</Shape>'
+                f'Data="{pictures[patch.strip]}">{xform}</Shape>'
             )
         else:
             parts.append(

@@ -471,14 +471,17 @@ function loadImage(file) {
   reader.onload = () => {
     const source = new Image();
     source.onload = () => {
-      const max = 280;
+      const max = 2000;
       const scale = Math.min(1, max / Math.max(source.width, source.height));
       const width = Math.max(1, Math.round(source.width * scale));
       const height = Math.max(1, Math.round(source.height * scale));
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
-      canvas.getContext("2d").drawImage(source, 0, 0, width, height);
+      const context = canvas.getContext("2d");
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = "high";
+      context.drawImage(source, 0, 0, width, height);
       const url = canvas.toDataURL("image/png");
       imageCanvas = canvas;
       imagePng = url.split(",")[1];
