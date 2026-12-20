@@ -62,7 +62,7 @@ class MaterialTestSpec(BaseModel):
     speed_unit: SpeedUnit = "mm/min"
     dpis: List[float] = Field(default_factory=lambda: [254.0, 318.0, 423.0])
     cell_w: float = Field(10, ge=4, le=40)
-    cell_h: float = Field(3.3, ge=1, le=40)
+    cell_h: float = Field(3.3, ge=1, le=120)
     gap: float = Field(2, ge=0.4, le=12)
     passes: int = Field(1, ge=1, le=20)
     label_power: float = Field(18, ge=0.1, le=100)

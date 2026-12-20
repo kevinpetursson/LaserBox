@@ -99,15 +99,30 @@ function syncUnit() {
 
 function syncSquare() {
   const locked = mode === "cut" && el("cell-square").checked;
-  const ratio = mode === "engrave" || mode === "image";
-  el("cell-h").disabled = locked || ratio;
+  el("cell-h").disabled = locked;
   if (locked) el("cell-h").value = el("cell-w").value;
-  if (ratio) {
-    const width = parseFloat(el("cell-w").value);
-    el("cell-h").value = Number.isFinite(width) ? String(Math.round((width / 3) * 10) / 10) : "";
-  }
   el("cell-square").closest("label").hidden = mode !== "cut";
   el("cell-h-name").textContent = mode === "cut" ? "Height (mm)" : "Band (mm)";
+}
+
+function setBandHeight(value) {
+  const rounded = Math.round(value * 10) / 10;
+  el("cell-h").value = String(Math.min(120, Math.max(1, rounded)));
+}
+
+function redistributeBands(oldCount, newCount) {
+  if (oldCount < 1 || newCount < 1 || oldCount === newCount) return;
+  const band = parseFloat(el("cell-h").value);
+  if (!Number.isFinite(band)) return;
+  if (newCount === 1) {
+    const width = parseFloat(el("cell-w").value);
+    const total = band * oldCount;
+    if (Number.isFinite(width) && Math.abs(total - width) < 0.35) {
+      setBandHeight(width);
+      return;
+    }
+  }
+  setBandHeight((band * oldCount) / newCount);
 }
 
 function renderDpis() {
@@ -139,6 +154,7 @@ function toggleDpi(dpi) {
     schedule();
     return;
   }
+  const oldCount = dpis.length;
   const has = dpis.some((value) => Math.abs(value - dpi) < 0.05);
   if (has) {
     if (dpis.length === 1) {
@@ -155,6 +171,7 @@ function toggleDpi(dpi) {
     dpis.sort((a, b) => a - b);
     el("status").textContent = "";
   }
+  redistributeBands(oldCount, dpis.length);
   renderDpis();
   schedule();
 }
